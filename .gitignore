@@ -7,3 +7,4 @@ __pycache__/
 data/*.log
 *.egg-info/
 site/data/
+data/*.db-*
