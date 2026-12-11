@@ -29,9 +29,17 @@ rarities:
   "ACE SPEC Rare":             {tier: 40, art: other}
   "Promo":                     {tier: 40, art: other}
   "Rare":                      {tier: 35, art: other}   # vintage holo printings are upgraded to art=holo, tier 50
+  "Pikachu Rare":              {tier: 60, art: holo}
+  "Futuristic Rare":           {tier: 60, art: holo}
+  "RGB Rare":                  {tier: 60, art: holo}
+  "Uncommon":                  {tier: 20, art: other}
+  "Common":                    {tier: 15, art: other}
+  "None":                      {tier: 20, art: other}
 # Popularity art multiplier (0-100)
 art_multiplier: {SIR: 100, secret: 85, IR: 80, gold: 70, classic: 70, shiny: 65, FA: 60, holo: 35, other: 20}
-# Rarities fetched during ingest (TCG Pocket digital rarities are excluded)
+# Ingest pulls EVERY English card from TCGdex except TCG Pocket (digital) sets.
+exclude_series: [tcgp]
+# Legacy list (no longer used by ingest; kept for reference)
 ingest_rarities:
   - "Special illustration rare"
   - "Mega Hyper Rare"

@@ -91,12 +91,13 @@ def era_for(serie_id: str) -> tuple[str, float]:
 
 
 # ---------- listing ----------
-def list_card_ids(rarities: list[str]) -> list[str]:
-    ids = []
-    for r in rarities:
-        data = _get(f"{BASE}/cards?rarity=eq:{urllib.parse.quote(r)}") or []
-        ids.extend(c["id"] for c in data)
-    return sorted(set(ids))
+def list_card_ids(exclude_series: list[str] | None = None) -> list[str]:
+    """Every English card id on TCGdex, minus sets in excluded series (TCG Pocket is digital-only)."""
+    skip = set()
+    for serie in exclude_series or []:
+        skip |= {s["id"] for s in ((_get(f"{BASE}/series/{serie}") or {}).get("sets") or [])}
+    data = _get(f"{BASE}/cards") or []
+    return sorted({c["id"] for c in data if c["id"].rsplit("-", 1)[0] not in skip})
 
 
 def fetch_set(con, set_id: str):
@@ -163,7 +164,7 @@ def ingest(con, full: bool = False, min_price: float = 2.0, workers: int = 6, li
     pop_by_dex = {r["dex"]: (r["name"], r["base_popularity"]) for r in con.execute("SELECT * FROM pokemon WHERE dex>0")}
     trainers = [r["name"] for r in con.execute("SELECT name FROM pokemon WHERE dex=0")]
 
-    all_ids = list_card_ids(config.rarity_map()["ingest_rarities"])
+    all_ids = list_card_ids(config.rarity_map().get("exclude_series", ["tcgp"]))
     known = {r[0] for r in con.execute("SELECT DISTINCT card_id FROM cards")}
     if full or not known:
         ids = all_ids
@@ -173,7 +174,11 @@ def ingest(con, full: bool = False, min_price: float = 2.0, workers: int = 6, li
             """SELECT DISTINCT c.card_id FROM cards c JOIN price_snapshots p ON p.sku=c.sku AND p.source='tcgplayer'
                WHERE p.date=(SELECT MAX(date) FROM price_snapshots WHERE sku=c.sku AND source='tcgplayer')
                  AND p.market >= ?""", (min_price,))}
-        ids = [i for i in all_ids if i in keep or i not in known]
+        # Cheap cards (< min_price) are refreshed once a week instead of daily.
+        stale = {r[0] for r in con.execute(
+            """SELECT c.card_id FROM cards c LEFT JOIN price_snapshots p ON p.sku=c.sku AND p.source='tcgplayer'
+               GROUP BY c.card_id HAVING MAX(p.date) IS NULL OR MAX(p.date) <= date(?, '-7 days')""", (today,))}
+        ids = [i for i in all_ids if i in keep or i in stale or i not in known]
     if limit:
         ids = ids[:limit]
     progress(f"Fetching {len(ids)} cards from TCGdex ({'full' if full or not known else 'daily'} mode)...")

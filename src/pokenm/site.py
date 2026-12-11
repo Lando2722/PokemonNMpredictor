@@ -23,7 +23,7 @@ from .scoring import score as sc
 
 SITE = ROOT / "site"
 DATA = SITE / "data"
-MIN_PRICE = 0.50
+MIN_PRICE = 0.01  # every card with a TCGPlayer price
 
 
 def _num(x, nd=2):
