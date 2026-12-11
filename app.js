@@ -496,13 +496,18 @@ async function renderCard(sku) {
         </div>
         <p class="note">Japanese cards are priced from Cardmarket (a European market) and converted to dollars. Prices refresh weekly.
           US prices can differ, so check eBay sold listings before you buy or sell.</p>` : `<div class="stats">
-          <div class="stat"><div class="k">Market (NM, sold-based)</div><div class="v">${money(c.m)}</div></div>
+          ${c.ps === "cardmarket"
+            ? `<div class="stat"><div class="k">Value (Cardmarket, in USD)</div><div class="v">${money(c.m)}</div>
+                 <div class="note">${c.eur != null ? "€" + c.eur.toFixed(2) + " × " + (S.meta.eur_usd || "") : "no price data. Check eBay sold listings"}</div></div>`
+            : `<div class="stat"><div class="k">Market (NM, sold-based)</div><div class="v">${money(c.m)}</div></div>`}
           <div class="stat"><div class="k">Lowest ask (TCGPlayer)</div><div class="v">${money(c.lo)}</div></div>
           <div class="stat"><div class="k">Weekly change</div><div class="v ${cls(c.w)}">${pct(c.w)}</div><div class="note">${esc(basis)}</div></div>
           ${c.fv ? `<div class="stat"><div class="k">Peer fair value</div><div class="v">${money(c.fv)}</div></div>` : ""}
           ${c.bh != null ? `<div class="stat"><div class="k">Boom: hold / flip</div><div class="v boom">${c.bh.toFixed(0)} / ${c.bf.toFixed(0)}</div></div>` : ""}
           ${c.sd != null ? `<div class="stat"><div class="k">Sale-days (14d, Cardmarket)</div><div class="v">${c.sd}</div></div>` : ""}
-        </div>`}
+        </div>
+        ${c.ps === "cardmarket" ? `<p class="note">TCGPlayer has no price feed for this card, so it's priced from Cardmarket (a European market) and isn't Boom-scored.
+          Check eBay sold listings for the US price.</p>` : ""}`}
         <div class="buy">
           <a class="btn primary" href="${L.tcgplayer}" target="_blank" rel="noopener">Buy on TCGPlayer${c.jp ? " (Japanese)" : " (NM)"}</a>
           <a class="btn alt" href="${L.ebayBin}" target="_blank" rel="noopener">eBay Buy It Now (raw${c.jp ? ", JP" : ""})</a>
