@@ -12,6 +12,12 @@ The budget is **free only**, so here is what each source really provides for *ra
 | **Google Trends** (pytrends) | Free, unofficial | Search-interest z-score | 12 months | Rate-limits and breaks sometimes. Run weekly at most. |
 | **PSA population** | Free API key, low daily cap | Graded pop as a scarcity proxy | n/a | Not wired in yet. The S formula redistributes its 20% weight until it is. |
 
+## Sold volume: what we can and can't get
+- **Cardmarket sale-days (automated, free):** TCGdex's Cardmarket `avg1` (1-day sold average) is *carried forward* when nothing sells, so whether it's present tells you nothing. It **changes** only on days with a sale, though. `cm_activity()` counts those days per 14-day window. It's a sales-frequency proxy for the EU market, available after ~7 daily snapshots, and it feeds Liquidity and the card page.
+- **eBay Terapeak (manual, free with a seller account):** Seller Hub → Research shows sold count and average sold price for up to 3 years. Every two weeks, check your watchlist cards and paste the comps into the dashboard.
+- **TCGPlayer Latest Sales (manual):** each product page lists recent sales with condition. Filter to NM.
+- **Not used:** TCGPlayer's internal sales-history endpoints and eBay scraping (both against the sites' terms), and eBay Marketplace Insights (restricted). True automated NM sold counts need a paid API.
+
 ## Paid options for later
 - **Pokemon Price Tracker / JustTCG / PokeInvest / PriceCharting API**: these add sold volume and deeper history. Plug any of them in as another `source` in `price_snapshots` or as `sales` rows. The scoring already prefers sold comps and real volume when they exist.
 - **TCGPlayer's own sales-history data** (via its website's internal endpoints) would give 2-week volume directly. It's undocumented and not a public API, so it is **not** used here. Decide for yourself whether it's acceptable under TCGPlayer's terms before adding it.

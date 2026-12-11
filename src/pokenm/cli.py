@@ -141,6 +141,22 @@ def backtest(horizon: int = 28, profile: str = "hold"):
 
 
 @app.command()
+def site():
+    """Export data for the website (site/data/*.json)."""
+    from . import site as st
+    con = _con()
+    db.sync_catalysts(con)
+    typer.echo(json.dumps(st.export(con)))
+
+
+@app.command()
+def serve(port: int = 8000):
+    """Serve the website locally at http://localhost:PORT."""
+    from . import site as st
+    st.serve(port)
+
+
+@app.command()
 def daily():
     """What the scheduled job runs: ingest (daily mode) -> news -> score."""
     ingest(full=False, limit=None, workers=6)
@@ -149,6 +165,7 @@ def daily():
     except Exception as e:  # news is best-effort
         typer.echo(f"news skipped: {e}")
     score(asof=None)
+    site()
 
 
 if __name__ == "__main__":

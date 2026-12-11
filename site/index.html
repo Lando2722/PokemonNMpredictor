@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PokeNM Exchange: raw Near Mint card prices</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="frame frame-top" id="frameTop" aria-hidden="true"></div>
+  <div class="frame frame-left" id="frameLeft" aria-hidden="true"></div>
+  <div class="frame frame-right" id="frameRight" aria-hidden="true"></div>
+
+  <div class="shell">
+    <header class="site-header">
+      <a class="brand" href="#/"><span class="pokeball" aria-hidden="true"></span><span>PokeNM <b>Exchange</b></span></a>
+      <form class="search" id="searchForm" role="search" autocomplete="off">
+        <input id="searchInput" type="search" placeholder="Search any card or Pokémon (press /)" aria-label="Search cards or Pokémon">
+        <button type="submit">Search</button>
+        <div class="suggest" id="suggest" hidden></div>
+      </form>
+      <nav class="nav">
+        <a href="#/">Market</a>
+        <a href="#/watchlist">★ Watchlist</a>
+        <a href="#/collection">Collection</a>
+        <button id="themeBtn" class="icon-btn" title="Toggle light/dark" aria-label="Toggle light/dark theme">◐</button>
+      </nav>
+    </header>
+    <div class="ticker" id="ticker" aria-label="Weekly movers"><div class="ticker-track" id="tickerTrack"></div></div>
+
+    <main id="app"><p class="loading">Loading market data…</p></main>
+
+    <footer class="site-footer">
+      <p id="footMeta"></p>
+      <p>Fan-made research tool, not affiliated with Nintendo, The Pokémon Company, TCGPlayer or eBay. Pokémon images © their owners
+         (sprites via PokeAPI, card scans via TCGdex). Prices: TCGPlayer market (based on recent sales) and lowest ask, plus Cardmarket
+         sold averages. Raw/ungraded Near Mint only. Not financial advice.</p>
+    </footer>
+  </div>
+  <div class="frame frame-bottom" id="frameBottom" aria-hidden="true"></div>
+<script src="app.js"></script>
+</body>
+</html>

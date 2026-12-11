@@ -1,0 +1,123 @@
+"""Export the database to a static website (site/): JSON data + a no-build HTML/JS front end.
+
+    pokenm site     -> writes site/data/*.json
+    pokenm serve    -> http://localhost:8000
+
+Weekly change ("stock exchange" board):
+  * primary: TCGPlayer market today vs the snapshot ~7 days earlier (needs >= 5 days of our own history)
+  * fallback (first week): Cardmarket 7-day vs 30-day average SOLD price, only where the Cardmarket
+    product plausibly matches the TCGPlayer card (30d avg within 0.4x-2.5x of TCGPlayer market).
+"""
+from __future__ import annotations
+
+import json
+import math
+import shutil
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from .paths import ROOT
+from .scoring import score as sc
+
+SITE = ROOT / "site"
+DATA = SITE / "data"
+MIN_PRICE = 0.50
+
+
+def _num(x, nd=2):
+    if x is None or (isinstance(x, float) and (math.isnan(x) or math.isinf(x))):
+        return None
+    return round(float(x), nd)
+
+
+def _clean(o):
+    if isinstance(o, float) and (math.isnan(o) or math.isinf(o)):
+        return None
+    if isinstance(o, dict):
+        return {k: _clean(v) for k, v in o.items()}
+    if isinstance(o, list):
+        return [_clean(v) for v in o]
+    return o
+
+
+def weekly_change(con, asof: str, df: pd.DataFrame) -> pd.DataFrame:
+    h = pd.read_sql_query(
+        """SELECT sku, date, market FROM price_snapshots WHERE source='tcgplayer' AND market IS NOT NULL
+           AND date BETWEEN date(?, '-10 day') AND date(?, '-5 day')""", con, params=(asof, asof))
+    past = h.sort_values("date").groupby("sku")["market"].last() if len(h) else pd.Series(dtype=float)
+    out = pd.DataFrame(index=df.index)
+    own = df["sku"].map(past)
+    own_chg = df["market"] / own - 1
+    # Fallback only where Cardmarket clearly tracks the same card: both 7d and 30d sold averages within
+    # 0.6x-1.6x of the TCGPlayer market, and the implied move is plausible for one week (|chg| <= 40%).
+    r30, r7 = df["cm_avg30"] / df["market"], df["cm_avg7"] / df["market"]
+    cm_ok = r30.between(0.6, 1.6) & r7.between(0.6, 1.6)
+    cm_chg = (df["cm_avg7"] / df["cm_avg30"] - 1).where(cm_ok)
+    cm_chg = cm_chg.where(cm_chg.abs() <= 0.40)
+    out["w"] = own_chg.where(own.notna(), cm_chg)
+    out["wb"] = np.where(own.notna(), "tcg7d", np.where(cm_chg.notna(), "cm7v30", None))
+    return out
+
+
+def export(con, out: Path = SITE) -> dict:
+    data = out / "data"
+    (data / "hist").mkdir(parents=True, exist_ok=True)
+    df = sc.compute(con, keep_all=True)
+    asof, r2 = df.attrs["asof"], df.attrs.get("r2")
+    df = df[df["market"] >= MIN_PRICE].copy()
+    df = df.join(weekly_change(con, asof, df))
+
+    cards = []
+    for r in df.itertuples():
+        cards.append({
+            "s": r.sku, "id": r.card_id, "n": r.name, "no": r.number, "set": r.set_name, "sid": r.set_id,
+            "rel": r.release_date, "pr": r.printing, "r": r.rarity, "pk": r.pokemon if isinstance(r.pokemon, str) else None,
+            "dex": int(r.dex) if pd.notna(r.dex) else None, "t": r.tier, "f": r.family if isinstance(r.family, str) else None,
+            "img": r.image_url, "tp": int(r.tcgplayer_id) if pd.notna(r.tcgplayer_id) else None,
+            "tot": int(r.printed_total) if pd.notna(r.printed_total) else None,
+            "m": _num(r.price_ref), "lo": _num(r.lowest_ask), "fv": _num(r.fair_value),
+            "w": _num(r.w, 4), "wb": r.wb, "bk": r.bucket if isinstance(r.bucket, str) else None,
+            "bh": _num(r.boom_hold, 1), "bf": _num(r.boom_flip, 1),
+            "c": [_num(getattr(r, k), 0) for k in "VPSMCL"],
+            "fl": json.loads(r.flags), "ca": list(r.catalysts),
+            "sd": _num(getattr(r, "sale_days_14", None), 0), "ps": r.price_source,
+        })
+
+    # Pokemon index (for search + Pokemon pages)
+    pk = (df[df["pokemon"].notna()].groupby("pokemon")
+          .agg(dex=("dex", "first"), tier=("tier", "first"), family=("family", "first"),
+               pop=("base_popularity", "first"), n=("sku", "count"), top=("price_ref", "max"))
+          .reset_index())
+    pokemon = [{"name": r.pokemon, "dex": int(r.dex) if pd.notna(r.dex) else None, "t": r.tier,
+                "f": r.family if isinstance(r.family, str) else None, "pop": _num(r.pop, 0), "n": int(r.n),
+                "top": _num(r.top)} for r in pk.itertuples()]
+
+    # Price history shards per set: {sku: [[date, market, lowest_ask], ...]} (last 365 days)
+    h = pd.read_sql_query(
+        """SELECT p.sku, c.set_id, p.date, p.market, p.lowest_ask FROM price_snapshots p JOIN cards c ON c.sku=p.sku
+           WHERE p.source='tcgplayer' AND p.date >= date(?, '-365 day')""", con, params=(asof,))
+    h = h[h["sku"].isin(df["sku"])]
+    for sid, g in h.groupby("set_id"):
+        shard = {sku: [[d, _num(m), _num(lo)] for d, m, lo in zip(gg["date"], gg["market"], gg["lowest_ask"])]
+                 for sku, gg in g.sort_values("date").groupby("sku")}
+        (data / "hist" / f"{sid}.json").write_text(json.dumps(shard, separators=(",", ":")))
+
+    days = con.execute("SELECT COUNT(DISTINCT date) FROM price_snapshots WHERE source='tcgplayer'").fetchone()[0]
+    meta = {"asof": asof, "n_cards": len(cards), "history_days": days, "r2": _num(r2, 2),
+            "weekly_basis": "tcg7d" if days >= 6 else "cm7v30"}
+    (data / "cards.json").write_text(json.dumps(_clean(cards), separators=(",", ":"), allow_nan=False))
+    (data / "pokemon.json").write_text(json.dumps(_clean(pokemon), separators=(",", ":"), allow_nan=False))
+    (data / "meta.json").write_text(json.dumps(meta))
+    return meta
+
+
+def serve(port: int = 8000):
+    import functools
+    import http.server
+
+    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(SITE))
+    with http.server.ThreadingHTTPServer(("127.0.0.1", port), handler) as httpd:
+        print(f"Serving {SITE} at http://localhost:{port}  (Ctrl+C to stop)")
+        httpd.serve_forever()

@@ -27,6 +27,19 @@ RSS news → suggested catalysts                 ┘        ▼
 ```
 To schedule the daily job: `cp scripts/com.pokenm.daily.plist ~/Library/LaunchAgents/ && launchctl load ~/Library/LaunchAgents/com.pokenm.daily.plist`
 
+## Website: PokeNM Exchange
+```bash
+.venv/bin/pokenm site     # export site/data/*.json from the database (the daily job does this too)
+.venv/bin/pokenm serve    # http://localhost:8000
+```
+- **Market (home):** Pokémon sprite border, a weekly-movers ticker, a Popular Index, top gainers and losers by price range, undervalued picks (hold/flip), catalyst watch and popular Pokémon.
+- **Search:** any card or Pokémon, with autosuggest. Press `/` to focus. Nicknames like "moonbreon" work.
+- **Pokémon pages:** every printing, sortable by price, weekly change, Boom or newest, plus family links (e.g. all Eeveelutions).
+- **Card pages:** market, lowest ask, fair value, score breakdown, flags, price history, and buy links to TCGPlayer (NM), eBay Buy It Now (raw), eBay sold comps and PriceCharting.
+- **Watchlist** (with target prices) and **Collection** (cost basis, market value, P/L). These are stored only in your browser; use Export to back them up.
+
+For the first 7 days, "weekly change" is estimated from Cardmarket 7-day vs 30-day sold averages, used only where Cardmarket clearly tracks the same card. After that it's TCGPlayer market vs ~7 days ago.
+
 ## Docs
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): pipeline, database, update plan
 - [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md): what each source gives, cost, reliability, limits

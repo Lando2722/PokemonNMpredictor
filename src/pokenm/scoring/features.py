@@ -147,6 +147,22 @@ def sales_features(con, asof: str) -> pd.DataFrame:
     return pd.DataFrame(rows, columns=cols)
 
 
+def cm_activity(con, asof: str) -> pd.DataFrame:
+    """Cardmarket sale-days proxy: days in the last 14 where the 1-day sold average changed.
+
+    Cardmarket's avg1 is carried forward when nothing sells, so a change means at least one sale that day.
+    Needs >= 7 daily snapshots to be meaningful; before that `cm_days_obs` < 7 and callers ignore it.
+    """
+    h = pd.read_sql_query(
+        """SELECT sku, date, avg1 FROM price_snapshots WHERE source='cardmarket' AND avg1 IS NOT NULL
+           AND date > date(?, '-15 day') AND date <= ? ORDER BY sku, date""", con, params=(asof, asof))
+    if h.empty:
+        return pd.DataFrame(columns=["sku", "cm_sale_days_14", "cm_days_obs"])
+    h["changed"] = h.groupby("sku")["avg1"].diff().fillna(0).abs() > 1e-9
+    g = h.groupby("sku")
+    return pd.DataFrame({"cm_sale_days_14": g["changed"].sum(), "cm_days_obs": g["date"].count() - 1}).reset_index()
+
+
 def trend_features(con) -> pd.DataFrame:
     return pd.read_sql_query(
         """SELECT pokemon, value AS trend_z FROM trend_signals t
@@ -160,10 +176,11 @@ def build(con, asof: str | None = None) -> pd.DataFrame:
     today = dt.date.fromisoformat(asof)
     df = df.merge(history_features(con, asof), on="sku", how="left")
     df = df.merge(sales_features(con, asof), on="sku", how="left")
+    df = df.merge(cm_activity(con, asof), on="sku", how="left")
     df = df.merge(trend_features(con), on="pokemon", how="left")
     num = ["market", "lowest_ask", "mid", "high", "cm_trend", "cm_avg1", "cm_avg7", "cm_avg30", "ebay_low",
            "ebay_listings", "hist_days", "median_26wk", "chg_4wk", "sold_median_30d", "n_sales_30d", "n_sales_2wk",
-           "n_sales_prior8wk", "px_2wk", "px_prior8wk", "trend_z", "base_popularity", "print_score", "dex",
+           "n_sales_prior8wk", "cm_sale_days_14", "cm_days_obs", "px_2wk", "px_prior8wk", "trend_z", "base_popularity", "print_score", "dex",
            "printed_total"]
     for c in num:
         df[c] = pd.to_numeric(df[c], errors="coerce").astype(float)

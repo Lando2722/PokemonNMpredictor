@@ -78,3 +78,29 @@ def test_net_margin_positive_when_cheap():
 def test_bucket_of():
     b = {"5-20": [5, 20], "20-50": [20, 50], "50-100": [50, 100]}
     assert S.bucket_of(4.99, b) is None and S.bucket_of(5, b) == "5-20" and S.bucket_of(99.99, b) == "50-100"
+
+
+def test_cm_activity_counts_sale_days(con):
+    # avg1 is carried forward when nothing sells: changes on 2 of 3 transitions -> 2 sale-days
+    for d, a1 in [("2026-12-01", 10.0), ("2026-12-02", 10.0), ("2026-12-03", 11.0), ("2026-12-04", 12.5)]:
+        con.execute("INSERT INTO price_snapshots(sku,source,date,avg1) VALUES ('x','cardmarket',?,?)", (d, a1))
+    out = F.cm_activity(con, "2026-12-04").set_index("sku")
+    assert out.loc["x", "cm_sale_days_14"] == 2 and out.loc["x", "cm_days_obs"] == 3
+
+
+def test_weekly_change_fallback_guards(con):
+    from pokenm import site
+    df = pd.DataFrame({"sku": ["a", "b", "c"], "market": [10.0, 10.0, 10.0],
+                       "cm_avg7": [11.0, 30.0, 14.9], "cm_avg30": [10.0, 10.0, 10.0]})
+    w = site.weekly_change(con, "2026-12-11", df)
+    assert w.loc[0, "w"] == pytest.approx(0.10) and w.loc[0, "wb"] == "cm7v30"
+    assert pd.isna(w.loc[1, "w"])          # Cardmarket 7d avg doesn't match TCGPlayer -> ignored
+    assert pd.isna(w.loc[2, "w"])          # +49% in a week -> implausible, dropped
+    con.execute("INSERT INTO price_snapshots(sku,source,date,market) VALUES ('a','tcgplayer','2026-12-04',8.0)")
+    w = site.weekly_change(con, "2026-12-11", df)
+    assert w.loc[0, "w"] == pytest.approx(0.25) and w.loc[0, "wb"] == "tcg7d"
+
+
+def test_clean_nan():
+    from pokenm.site import _clean
+    assert _clean({"a": float("nan"), "b": [1.0, float("inf")], "c": "x"}) == {"a": None, "b": [1.0, None], "c": "x"}

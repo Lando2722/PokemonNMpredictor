@@ -46,7 +46,8 @@ def net_margin(buy_ask: pd.Series, sell: pd.Series) -> pd.Series:
     return sell * (1 - e["pct"]) - fixed - ship - (buy_ask + f["buy_shipping"])
 
 
-def compute(con, asof: str | None = None) -> pd.DataFrame:
+def compute(con, asof: str | None = None, keep_all: bool = False) -> pd.DataFrame:
+    """Score cards. keep_all=True also returns cards outside the $ buckets (their score fields are NaN)."""
     W = config.weights()
     rm = config.rarity_map()
     df = build(con, asof)
@@ -57,7 +58,8 @@ def compute(con, asof: str | None = None) -> pd.DataFrame:
     r2, coef = fv.attrs.get("r2"), fv.attrs.get("coef")
     df["fair_value"] = fv
     df["bucket"] = df["price_ref"].map(lambda p: bucket_of(p, W["buckets"]))
-    df = df[df["bucket"].notna()].copy()
+    if not keep_all:
+        df = df[df["bucket"].notna()].copy()
     b = df["bucket"]
 
     # ---- V ----
@@ -101,7 +103,10 @@ def compute(con, asof: str | None = None) -> pd.DataFrame:
 
     # ---- L ----
     spread = (1 - ((df["market"] - df["lowest_ask"]).abs() / df["market"]).clip(0, 1)).fillna(0.5)
-    l_proxy = 0.4 * df["cm_avg1"].notna() + 0.2 * df["cm_avg7"].notna() + 0.4 * spread
+    # Cardmarket sale-days (days in last 14 with a sale) once >= 7 days observed; else ask/market spread only.
+    has_cm_days = df["cm_days_obs"].fillna(0) >= 7
+    sale_days = (df["cm_sale_days_14"].fillna(0) / df["cm_days_obs"].clip(lower=1).fillna(1)).clip(0, 1)
+    l_proxy = np.where(has_cm_days, 0.6 * sale_days + 0.4 * spread, spread)
     l_sales = df["n_sales_30d"].fillna(0)
     df["L_raw"] = np.where(l_sales >= 3, 1 + np.log1p(l_sales), l_proxy)
     df["L"] = pct(pd.Series(df["L_raw"], index=df.index), b)
@@ -117,6 +122,8 @@ def compute(con, asof: str | None = None) -> pd.DataFrame:
     illiquid = df["L"] < 20
     cond = df["era"].isin(["WOTC", "EX"])
     ask_only = df["cm_avg7"].isna() & (df["n_sales_30d"].fillna(0) == 0)
+    if True:  # expose for the website / dashboard
+        df["sale_days_14"] = np.where(has_cm_days, df["cm_sale_days_14"], np.nan)
     deal = df["lowest_ask"] < 0.85 * df["market"]
     for i, (k, r, rp, il, co, ao, dl, rr, cneg) in enumerate(zip(
             knife, recent, reprint, illiquid, cond, ask_only, deal, df["reprint_risk"], df["C_negative"])):
@@ -148,6 +155,9 @@ def compute(con, asof: str | None = None) -> pd.DataFrame:
         base = sum(w[k] * df[k] for k in ("V", "P", "S", "M", "C"))
         df[f"boom_{prof}"] = (base * lmult - df["penalty"] + df["premium"]).round(1)
 
+    if keep_all:
+        out = df["bucket"].isna()
+        df.loc[out, ["V", "P", "S", "M", "C", "L", "boom_flip", "boom_hold"]] = np.nan
     df.attrs["asof"] = asof
     df.attrs["r2"] = r2
     df.attrs["coef"] = coef
