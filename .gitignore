@@ -8,3 +8,4 @@ data/*.log
 *.egg-info/
 site/data/
 data/*.db-*
+data/gh-pages/

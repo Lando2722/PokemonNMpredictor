@@ -38,6 +38,8 @@ To schedule the daily job: `cp scripts/com.pokenm.daily.plist ~/Library/LaunchAg
 - **Card pages:** market, lowest ask, fair value, score breakdown, flags, price history, and buy links to TCGPlayer (NM), eBay Buy It Now (raw), eBay sold comps and PriceCharting.
 - **Watchlist** (with target prices) and **Collection** (cost basis, market value, P/L). These are stored only in your browser; use Export to back them up.
 
+**Share it (GitHub Pages):** `.venv/bin/pokenm publish` exports the site and pushes it to the `gh-pages` branch. It's live at https://lando2722.github.io/PokemonNMpredictor/, which is **public**. The daily job publishes automatically (`pokenm daily --no-publish` turns that off). One-time setup: repo Settings → Pages → Source "Deploy from a branch" → `gh-pages` / `(root)`.
+
 For the first 7 days, "weekly change" is estimated from Cardmarket 7-day vs 30-day sold averages, used only where Cardmarket clearly tracks the same card. After that it's TCGPlayer market vs ~7 days ago.
 
 ## Docs

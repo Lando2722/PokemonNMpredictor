@@ -157,7 +157,15 @@ def serve(port: int = 8000):
 
 
 @app.command()
-def daily():
+def publish():
+    """Export the site and push it to GitHub Pages (gh-pages branch). The site is PUBLIC."""
+    from . import publish as pub
+    site()
+    typer.echo(pub.publish())
+
+
+@app.command()
+def daily(publish_site: bool = typer.Option(True, "--publish/--no-publish", help="Push to GitHub Pages afterwards")):
     """What the scheduled job runs: ingest (daily mode) -> news -> score."""
     ingest(full=False, limit=None, workers=6)
     try:
@@ -166,6 +174,12 @@ def daily():
         typer.echo(f"news skipped: {e}")
     score(asof=None)
     site()
+    if publish_site:
+        from . import publish as pub
+        try:
+            typer.echo(pub.publish())
+        except Exception as e:  # publishing is best-effort; don't fail the daily job
+            typer.echo(f"publish skipped: {e}")
 
 
 if __name__ == "__main__":
