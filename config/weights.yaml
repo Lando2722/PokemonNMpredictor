@@ -1,0 +1,18 @@
+# Boom = (sum w_i * component_i) * Lmult - penalties + popularity_premium
+profiles:
+  flip:   {V: 0.25, P: 0.15, S: 0.05, M: 0.30, C: 0.25}
+  hold:   {V: 0.25, P: 0.30, S: 0.25, M: 0.05, C: 0.15}
+popularity_premium: {S: 10, A: 4}      # added to final Boom by Pokemon tier
+liquidity_floor: 0.5                    # Lmult = floor + (1-floor) * pct(L)
+penalties:
+  falling_knife: 15
+  reprint_risk: 10
+  recent_set: 10
+recent_set_days: 90
+buckets:
+  "5-20":   [5, 20]
+  "20-50":  [20, 50]
+  "50-100": [50, 100]
+popularity_mix: {base: 0.55, art: 0.25, trend: 0.20}
+scarcity_mix:   {age: 0.35, rarity: 0.25, print: 0.20, pop: 0.20}
+value_blend_own_history: 0.40           # used once a card has >= 56 days of own snapshots

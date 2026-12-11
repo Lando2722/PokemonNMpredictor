@@ -1,0 +1,82 @@
+# TCGdex rarity -> rarity tier (0-100, used in Scarcity) and art_type (used in Popularity art multiplier)
+default: {tier: 30, art: other}
+rarities:
+  "Special illustration rare": {tier: 95, art: SIR}
+  "Mega Hyper Rare":           {tier: 95, art: gold}
+  "Hyper rare":                {tier: 85, art: gold}
+  "Secret Rare":               {tier: 80, art: secret}
+  "Illustration rare":         {tier: 75, art: IR}
+  "Black White Rare":          {tier: 75, art: gold}
+  "Shiny Ultra Rare":          {tier: 75, art: shiny}
+  "Mega Attack Rare":          {tier: 70, art: FA}
+  "Shiny rare VMAX":           {tier: 70, art: shiny}
+  "Ultra Rare":                {tier: 65, art: FA}
+  "Full Art Trainer":          {tier: 65, art: FA}
+  "Shiny rare V":              {tier: 65, art: shiny}
+  "Shiny rare":                {tier: 60, art: shiny}
+  "Classic Collection":        {tier: 60, art: classic}
+  "Rare Holo LV.X":            {tier: 60, art: holo}
+  "LEGEND":                    {tier: 60, art: holo}
+  "Amazing Rare":              {tier: 55, art: holo}
+  "Rare PRIME":                {tier: 55, art: holo}
+  "Holo Rare VMAX":            {tier: 50, art: holo}
+  "Radiant Rare":              {tier: 50, art: holo}
+  "Rare Holo":                 {tier: 50, art: holo}
+  "Holo Rare":                 {tier: 50, art: holo}
+  "Holo Rare V":               {tier: 45, art: holo}
+  "Holo Rare VSTAR":           {tier: 45, art: holo}
+  "Double rare":               {tier: 40, art: holo}
+  "ACE SPEC Rare":             {tier: 40, art: other}
+  "Promo":                     {tier: 40, art: other}
+  "Rare":                      {tier: 35, art: other}   # vintage holo printings are upgraded to art=holo, tier 50
+# Popularity art multiplier (0-100)
+art_multiplier: {SIR: 100, secret: 85, IR: 80, gold: 70, classic: 70, shiny: 65, FA: 60, holo: 35, other: 20}
+# Rarities fetched during ingest (TCG Pocket digital rarities are excluded)
+ingest_rarities:
+  - "Special illustration rare"
+  - "Mega Hyper Rare"
+  - "Hyper rare"
+  - "Secret Rare"
+  - "Illustration rare"
+  - "Black White Rare"
+  - "Shiny Ultra Rare"
+  - "Mega Attack Rare"
+  - "Shiny rare VMAX"
+  - "Ultra Rare"
+  - "Full Art Trainer"
+  - "Shiny rare V"
+  - "Shiny rare"
+  - "Classic Collection"
+  - "Rare Holo LV.X"
+  - "LEGEND"
+  - "Amazing Rare"
+  - "Rare PRIME"
+  - "Holo Rare VMAX"
+  - "Radiant Rare"
+  - "Rare Holo"
+  - "Holo Rare"
+  - "Holo Rare V"
+  - "Holo Rare VSTAR"
+  - "Double rare"
+  - "Promo"
+  - "Rare"
+# Era by TCGdex serie id -> print-run scarcity proxy (0-100; higher = smaller print runs)
+eras:
+  base: {era: WOTC, print: 92}
+  gym: {era: WOTC, print: 92}
+  neo: {era: WOTC, print: 92}
+  lc: {era: WOTC, print: 90}
+  ecard: {era: WOTC, print: 95}
+  ex: {era: EX, print: 88}
+  pop: {era: EX, print: 88}
+  dp: {era: DPPt, print: 82}
+  pl: {era: DPPt, print: 82}
+  hgss: {era: HGSS, print: 80}
+  col: {era: HGSS, print: 80}
+  bw: {era: BW, print: 70}
+  xy: {era: XY, print: 58}
+  sm: {era: SM, print: 48}
+  swsh: {era: SWSH, print: 32}
+  sv: {era: SV, print: 25}
+  me: {era: ME, print: 20}
+  default: {era: OTHER, print: 50}

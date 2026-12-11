@@ -1,0 +1,8 @@
+# Seller fee assumptions (check current rates; they change)
+ebay:      {pct: 0.1325, fixed_small: 0.30, fixed_large: 0.40, fixed_threshold: 10}
+tcgplayer: {pct: 0.1325, fixed: 0.30}     # ~10.75% commission + ~2.5% processing
+shipping:                                 # seller-paid shipping cost when you resell
+  pwe_max_value: 20                       # below this, ship plain/eBay standard envelope
+  pwe: 1.35
+  bmwt: 5.00                              # bubble mailer with tracking
+buy_shipping: 1.31                        # typical TCGPlayer shipping on a single-card order

@@ -1,0 +1,70 @@
+# Catalysts move the C (catalyst) score of matching Pokemon.
+# target: list of dex numbers, and/or "family:<name>" from popularity.csv, or trainer names.
+# impact: -100..100. Positive = demand tailwind. Negative (e.g. rotation) only if competitive-driven.
+# decay: impact * exp(-days_since_announced / half_life_days); plus ramp toward event_date within 365 days.
+- id: wildcard-movie-mimikyu
+  title: "Pokemon: Wild Card movie (Summer 2027), Mimikyu is the lead partner Pokemon"
+  kind: movie
+  target: [778]
+  impact: 80
+  announced: 2026-08-30
+  event_date: 2027-07-15        # 'Summer 2027', exact date TBA
+  half_life_days: 120
+  reprint_risk: false
+  confirmed: true
+  source_url: https://www.gamesradar.com/entertainment/animation-movies/pokemon-wild-card-releases-first-teaser-trailer-featuring-a-mysterious-trading-card-game-player-and-mimikyu/
+- id: wildcard-trailer-entei
+  title: "Wild Card trailer: Entei faces Mimikyu; an Entei ex card is shown"
+  kind: movie
+  target: [244]
+  impact: 60
+  announced: 2026-12-05         # approximate; trailer coverage ~early Dec 2026
+  event_date: 2027-07-15
+  half_life_days: 90
+  reprint_risk: false           # a new Entei ex is new art; doesn't reprint older Entei cards
+  confirmed: true
+  source_url: https://www.cgmagonline.com/news/new-pokemon-wild-card-teaser-legendary/
+- id: wildcard-tcg-theme
+  title: "Wild Card is TCG-themed: general halo on the hobby (small, all Pokemon)"
+  kind: movie
+  target: ["all"]
+  impact: 5
+  announced: 2026-08-30
+  event_date: 2027-07-15
+  half_life_days: 180
+  reprint_risk: false
+  confirmed: true
+  source_url: https://www.siliconera.com/pokemon-wild-card-anime-movie-focuses-on-tcg-and-mimikyu/
+- id: pokemon-30th-anniversary
+  title: "Pokemon 30th anniversary (30th Celebration products; Pokemon Day 2027 collection Jan 29)"
+  kind: anniversary
+  target: ["family:pikachu", "family:kanto_starters"]
+  impact: 30
+  announced: 2026-02-27
+  event_date: 2027-02-27
+  half_life_days: 365
+  reprint_risk: true            # 30th Celebration reprints classic art
+  confirmed: true
+  source_url: https://icv2.com/articles/news/view/63260/new-pokemon-tcg-30th-celebration-products-announced
+- id: mega-greninja-league-deck
+  title: "Mega Greninja ex League Battle Deck (Dec 11, 2026)"
+  kind: set
+  target: [658]
+  impact: 15
+  announced: 2026-11-01
+  event_date: 2026-12-11
+  half_life_days: 60
+  reprint_risk: false
+  confirmed: true
+  source_url: https://www.josephwriteranderson.com/blog/every-pokmon-tcg-product-releasing-in-december-2026
+- id: flowing-fists-feb-2027
+  title: "Mega Evolution: Flowing Fists (expected Feb 6, 2027), fill in featured Pokemon when revealed"
+  kind: set
+  target: []
+  impact: 25
+  announced: 2026-11-15
+  event_date: 2027-02-06
+  half_life_days: 60
+  reprint_risk: true
+  confirmed: false
+  source_url: https://icv2.com/articles/news/view/63927/the-pokemon-company-announced-mega-evolution-flowing-fists

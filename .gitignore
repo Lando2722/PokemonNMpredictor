@@ -1,0 +1,8 @@
+.venv/
+data/*.db
+data/cache/
+__pycache__/
+*.pyc
+.env
+data/*.log
+*.egg-info/
