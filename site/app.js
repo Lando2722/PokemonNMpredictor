@@ -83,7 +83,7 @@ const links = (c) => c.jp ? jaLinks(c) : ({
 /* ---------------- data ---------------- */
 async function load() {
   const [cards, pokemon, meta] = await Promise.all(
-    ["cards", "pokemon", "meta"].map((f) => fetch(`data/${f}.json`).then((r) => { if (!r.ok) throw new Error(f); return r.json(); })));
+    ["cards", "pokemon", "meta"].map((f) => fetch(`data/${f}.json`, { cache: "no-cache" }).then((r) => { if (!r.ok) throw new Error(f); return r.json(); })));
   S.cards = cards; S.pokemon = pokemon; S.meta = meta;
   for (const c of cards) {
     c._h = `${c.n} ${c.set} ${c.no} ${String(c.no).replace(/^0+/, "")} ${c.pk || ""} ${c.r || ""} ${c.f ? "family:" + c.f : ""}`.toLowerCase();
@@ -97,7 +97,7 @@ async function load() {
 let jaPromise = null;
 function loadJa() {
   if (S.ja) return Promise.resolve();
-  jaPromise ??= fetch("data/cards_ja.json").then((r) => (r.ok ? r.json() : [])).catch(() => []).then((cards) => {
+  jaPromise ??= fetch("data/cards_ja.json", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : [])).catch(() => []).then((cards) => {
     for (const c of cards) {
       const fam = S.pokeByName.get(c.pk)?.f;
       c._h = `${jaTitle(c)} ${c.n} ${c.pk || ""} ${c.set} ${c.sjp || ""} ${c.sid} ${c.no} ${String(c.no).replace(/^0+/, "")} ${c.r || ""} ${c.pr} ${fam ? "family:" + fam : ""}`.toLowerCase();
@@ -361,15 +361,36 @@ function searchPokemon(q) {
   return S.pokemon.filter((p) => p.name.toLowerCase().includes(q) && pokeStats(p).n > 0)
     .sort((a, b) => (b.name.toLowerCase().startsWith(q) - a.name.toLowerCase().startsWith(q)) || b.pop - a.pop).slice(0, 12);
 }
+const otherLang = () => (S.lang === "ja" ? "en" : "ja");
+const langName = (l) => (l === "ja" ? "🇯🇵 Japanese" : "🇺🇸 English");
+async function switchLang(lang) {
+  setLang(lang);
+  if (S.lang === "ja" && !S.ja) { $("#app").innerHTML = `<p class="loading">Loading Japanese cards…</p>`; await loadJa(); }
+  route();
+}
+/* "N Japanese cards also match" banner (and the reverse), so the other language is one click away */
+async function crossLangHint(q) {
+  const el = $("#xlang");
+  if (!el) return;
+  const other = otherLang();
+  if (other === "ja" && !S.ja) await loadJa();
+  if ($("#xlang") !== el) return; // user navigated away meanwhile
+  const n = searchCards(q, 1000, other === "ja" ? S.ja : S.cards).length;
+  el.innerHTML = n ? `<div class="panel mode-banner">${langName(other)}: ${n >= 1000 ? "1000+" : n} card${n === 1 ? "" : "s"} also match “${esc(q)}”.
+      <button class="btn primary" id="xlangBtn">Show ${langName(other)} cards</button></div>` : "";
+  const b = $("#xlangBtn"); if (b) b.onclick = () => switchLang(other);
+}
 function renderSearch(q) {
   const pk = searchPokemon(q), cards = searchCards(q);
   $("#searchInput").value = q;
   $("#app").innerHTML = `<h1>Results for “${esc(q)}” ${S.lang === "ja" ? '<span class="badge jp">Japanese cards</span>' : ""}</h1>
     <p class="note">${S.lang === "ja" ? "Showing Japanese cards only. Search by English Pokémon name, Japanese name, set (e.g. “151”, “SV2a”) or number."
       : "Showing English cards only."} Switch with the language menu next to the search box.</p>
+    <div id="xlang" class="section"></div>
     ${pk.length ? `<div class="section"><h2>Pokémon</h2><div class="poke-tiles">${pk.map(pokeTile).join("")}</div></div>` : ""}
     <div class="section"><h2>Cards (${cards.length}${cards.length === 200 ? "+" : ""})</h2>
       ${cards.length ? `<div class="tiles">${cards.map(tile).join("")}</div>` : '<div class="empty">No cards match. Try a Pokémon name, set or card number.</div>'}</div>`;
+  crossLangHint(q);
 }
 let sugIdx = -1;
 function renderSuggest() {
@@ -377,14 +398,17 @@ function renderSuggest() {
   const box = $("#suggest");
   if (q.trim().length < 2) { box.hidden = true; return; }
   const pk = searchPokemon(q).slice(0, 5), cards = searchCards(q, 8);
-  if (!pk.length && !cards.length) { box.hidden = true; return; }
+
   box.innerHTML = (pk.length ? `<div class="sec">Pokémon</div>` + pk.map((p) =>
       `<a href="${pokeHref(p.name)}"><img src="${p.dex ? sprite(p.dex) : ""}" alt="" style="image-rendering:pixelated">
        <span><b>${esc(p.name)}</b> <span class="note">${pokeStats(p).n} cards</span></span></a>`).join("") : "") +
     (cards.length ? `<div class="sec">Cards</div>` + cards.map((c) =>
       `<a href="${cardHref(c)}"><img src="${esc(thumb(c))}" alt="" loading="lazy">
        <span><b>${titleHTML(c)}</b> <span class="note">#${esc(c.no)} · ${esc(c.set)} · ${esc(printingLabel(c.pr))}</span></span>
-       <span class="num" style="margin-left:auto">${money(c.m)}</span></a>`).join("") : "");
+       <span class="num" style="margin-left:auto">${money(c.m)}</span></a>`).join("") : "") +
+    `<a href="#/search/${encodeURIComponent(q.trim())}" data-xl="${otherLang()}"><span class="note">Search ${langName(otherLang())} cards for “${esc(q.trim())}” →</span></a>`;
+  box.querySelector("[data-xl]").onclick = (e) => { e.preventDefault(); $("#suggest").hidden = true;
+    setLang(otherLang()); location.hash = "#/search/" + encodeURIComponent(q.trim()); route(); };
   box.hidden = false;
   sugIdx = -1;
 }
@@ -810,7 +834,7 @@ function initUI() {
       sugIdx = (sugIdx + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
       items.forEach((a, i) => a.classList.toggle("active", i === sugIdx));
     } else if (e.key === "Enter" && sugIdx >= 0 && items[sugIdx]) {
-      e.preventDefault(); location.hash = items[sugIdx].getAttribute("href"); input.blur();
+      e.preventDefault(); items[sugIdx].click(); input.blur();
     } else if (e.key === "Escape") { $("#suggest").hidden = true; }
   });
   $("#searchForm").onsubmit = (e) => {

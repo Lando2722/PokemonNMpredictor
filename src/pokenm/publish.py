@@ -51,6 +51,12 @@ def publish(message: str | None = None) -> str:
         shutil.rmtree(p) if p.is_dir() else p.unlink()
     shutil.copytree(SITE, WT, dirs_exist_ok=True)
     (WT / ".nojekyll").write_text("")  # serve files as-is
+    # cache-bust: browsers otherwise keep an old app.js/styles.css for a while after a publish
+    import time
+    stamp = time.strftime("%Y%m%d%H%M%S")
+    idx = WT / "index.html"
+    html = idx.read_text().replace('href="styles.css"', f'href="styles.css?v={stamp}"').replace('src="app.js"', f'src="app.js?v={stamp}"')
+    idx.write_text(html)
     _git("add", "-A", cwd=WT)
     if not _git("status", "--porcelain", cwd=WT).stdout.strip():
         return "Nothing changed; site already up to date."

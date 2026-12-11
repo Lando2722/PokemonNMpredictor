@@ -162,7 +162,12 @@ def serve(port: int = 8000):
     import functools
     import http.server
 
-    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(SITE))
+    class NoCache(http.server.SimpleHTTPRequestHandler):
+        def end_headers(self):
+            self.send_header("Cache-Control", "no-cache")
+            super().end_headers()
+
+    handler = functools.partial(NoCache, directory=str(SITE))
     with http.server.ThreadingHTTPServer(("127.0.0.1", port), handler) as httpd:
         print(f"Serving {SITE} at http://localhost:{port}  (Ctrl+C to stop)")
         httpd.serve_forever()
