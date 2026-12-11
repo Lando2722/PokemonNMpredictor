@@ -85,6 +85,8 @@ def export(con, out: Path = SITE) -> dict:
             "sd": _num(getattr(r, "sale_days_14", None), 0), "ps": r.price_source,
         })
 
+    cards += cardmarket_only_cards(con, asof, set(df["sku"]))
+
     # Pokemon index (for search + Pokemon pages)
     pk = (df[df["pokemon"].notna()].groupby("pokemon")
           .agg(dex=("dex", "first"), tier=("tier", "first"), family=("family", "first"),
@@ -112,6 +114,43 @@ def export(con, out: Path = SITE) -> dict:
     (data / "pokemon.json").write_text(json.dumps(_clean(pokemon), separators=(",", ":"), allow_nan=False))
     (data / "meta.json").write_text(json.dumps(meta))
     return meta
+
+
+def cardmarket_only_cards(con, asof: str, have: set) -> list[dict]:
+    """English cards with no TCGPlayer price on TCGdex (WOTC promos, Shiny Vaults, Trainer Galleries...).
+    Priced from Cardmarket (EUR -> USD); unpriced ones are kept so they're searchable. Not scored."""
+    from .ingest.tcgdex_ja import eur_usd
+    fx = eur_usd(con, asof)
+    df = pd.read_sql_query(
+        """WITH cm AS (SELECT p.* FROM price_snapshots p
+                       JOIN (SELECT sku, MAX(date) d FROM price_snapshots WHERE source='cardmarket' GROUP BY sku) l
+                         ON l.sku=p.sku AND l.d=p.date AND p.source='cardmarket')
+           SELECT c.*, s.name AS set_name, s.release_date, s.printed_total, po.tier, po.family,
+                  cm.market AS trend, cm.avg7, cm.avg30
+           FROM cards c LEFT JOIN sets s ON s.id=c.set_id LEFT JOIN pokemon po ON po.name=c.pokemon
+           LEFT JOIN cm ON cm.sku=c.sku
+           WHERE NOT EXISTS (SELECT 1 FROM price_snapshots t WHERE t.sku=c.sku AND t.source='tcgplayer')""", con)
+    df = df[~df["sku"].isin(have)]
+    # TCGdex sometimes maps several different cards to one Cardmarket product (e.g. XY promos) -> price unusable
+    shared = {r[0] for r in con.execute(
+        """SELECT cardmarket_id FROM cards WHERE cardmarket_id IS NOT NULL
+           GROUP BY cardmarket_id HAVING COUNT(DISTINCT card_id) > 1""")}
+    out = []
+    for r in df.itertuples():
+        eur = next((float(v) for v in (r.trend, r.avg30, r.avg7) if v is not None and not pd.isna(v) and v > 0), None)
+        if pd.notna(r.cardmarket_id) and int(r.cardmarket_id) in shared:
+            eur = None
+        out.append({
+            "s": r.sku, "id": r.card_id, "n": r.name, "no": r.number, "set": r.set_name, "sid": r.set_id,
+            "rel": r.release_date, "pr": r.printing, "r": r.rarity, "pk": r.pokemon if isinstance(r.pokemon, str) else None,
+            "dex": int(r.dex) if pd.notna(r.dex) else None, "t": r.tier if isinstance(r.tier, str) else None,
+            "f": r.family if isinstance(r.family, str) else None, "img": r.image_url,
+            "tp": int(r.tcgplayer_id) if pd.notna(r.tcgplayer_id) else None,
+            "tot": int(r.printed_total) if pd.notna(r.printed_total) else None,
+            "m": _num(eur * fx) if eur else None, "eur": _num(eur), "lo": None, "fv": None, "w": None, "wb": None,
+            "bk": None, "bh": None, "bf": None, "c": [None] * 6, "fl": [], "ca": [], "sd": None, "ps": "cardmarket",
+        })
+    return out
 
 
 def export_ja(con, data: Path) -> dict:

@@ -131,6 +131,8 @@ def store_card(con, card: dict, today: str, pop_by_dex, trainers) -> int:
     image = card.get("image")
     n = 0
     printings = {k: v for k, v in tp.items() if k not in SKIP_PRICE_KEYS and isinstance(v, dict)}
+    if not printings:
+        return store_card_cm_only(con, card, today, pokemon, dex, set_id, rarity, image, cm)
     for printing, p in printings.items():
         sku = f"{card['id']}|{printing}"
         _, art = classify(rarity, printing)
@@ -158,6 +160,50 @@ def store_card(con, card: dict, today: str, pop_by_dex, trainers) -> int:
     return n
 
 
+_CM_PRINTING = {"holo": "holofoil", "reverse": "reverse-holofoil", "normal": "normal"}
+
+
+def store_card_cm_only(con, card, today, pokemon, dex, set_id, rarity, image, cm) -> int:
+    """Cards TCGdex has no TCGPlayer price for (e.g. WOTC promos, Shiny Vaults, Trainer Galleries).
+    Stored one row per variant with the TCGPlayer product id (for buy links) and a Cardmarket snapshot.
+    They are not scored (no TCGPlayer data); the website prices them from Cardmarket in USD."""
+    variants = card.get("variants_detailed") or [{"type": "normal"}]
+    single = len(variants) == 1
+    n, seen = 0, set()
+    for v in variants:
+        vtype = v.get("type") or "normal"
+        stamps = [x for x in (v.get("stamp") or []) if x]
+        # TCGdex variant tags are unreliable for single-product cards: only call it reverse when there are several
+        kind = ("holofoil" if vtype == "holo" else "normal") if single else _CM_PRINTING.get(vtype, vtype)
+        printing = "-".join([*stamps, kind])
+        if printing in seen:
+            continue
+        seen.add(printing)
+        sku = f"{card['id']}|{printing}"
+        _, art = classify(rarity, printing)
+        third = v.get("thirdParty") or {}
+        con.execute(
+            """INSERT INTO cards(sku,card_id,printing,set_id,number,name,pokemon,dex,rarity,art_type,tcgplayer_id,
+                                 cardmarket_id,image_url,updated_at)
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+               ON CONFLICT(sku) DO UPDATE SET name=excluded.name, pokemon=excluded.pokemon, dex=excluded.dex,
+                 rarity=excluded.rarity, art_type=excluded.art_type, tcgplayer_id=excluded.tcgplayer_id,
+                 cardmarket_id=excluded.cardmarket_id, image_url=excluded.image_url, updated_at=excluded.updated_at""",
+            (sku, card["id"], printing, set_id, card.get("localId"), card.get("name"), pokemon, dex, rarity, art,
+             third.get("tcgplayer"), cm.get("idProduct") or third.get("cardmarket"),
+             f"{image}/high.webp" if image else None, today),
+        )
+        # one product -> plain Cardmarket fields; several -> reverse variants use the "-holo" fields
+        trend, a1, a7, a30 = _cm_fields(cm, "normal" if single else printing)
+        if any(x not in (None, 0) for x in (trend, a7, a30)):
+            con.execute(
+                "INSERT OR REPLACE INTO price_snapshots(sku,source,date,market,avg1,avg7,avg30) VALUES (?,?,?,?,?,?,?)",
+                (sku, "cardmarket", today, trend or None, a1, a7, a30),
+            )
+        n += 1
+    return n
+
+
 def ingest(con, full: bool = False, min_price: float = 2.0, workers: int = 6, limit: int | None = None,
            progress=print) -> dict:
     today = dt.date.today().isoformat()
@@ -176,7 +222,7 @@ def ingest(con, full: bool = False, min_price: float = 2.0, workers: int = 6, li
                  AND p.market >= ?""", (min_price,))}
         # Cheap cards (< min_price) are refreshed once a week instead of daily.
         stale = {r[0] for r in con.execute(
-            """SELECT c.card_id FROM cards c LEFT JOIN price_snapshots p ON p.sku=c.sku AND p.source='tcgplayer'
+            """SELECT c.card_id FROM cards c LEFT JOIN price_snapshots p ON p.sku=c.sku AND p.source IN ('tcgplayer','cardmarket')
                GROUP BY c.card_id HAVING MAX(p.date) IS NULL OR MAX(p.date) <= date(?, '-7 days')""", (today,))}
         ids = [i for i in all_ids if i in keep or i in stale or i not in known]
     if limit:
