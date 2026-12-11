@@ -58,7 +58,10 @@ img { max-width: 100%; }
   background: linear-gradient(var(--red) 0 45%, #1d1f2b 45% 55%, #fff 55%); }
 .pokeball::after { content: ""; position: absolute; inset: 7px; border-radius: 50%; background: #fff; border: 3px solid #1d1f2b; }
 .search { flex: 1; min-width: 260px; display: flex; position: relative; }
-.search input { flex: 1; padding: 10px 14px; border-radius: var(--radius) 0 0 var(--radius); border: 2px solid var(--line);
+.lang { padding: 0 10px; border: 2px solid var(--line); border-right: 0; border-radius: var(--radius) 0 0 var(--radius);
+  background: var(--panel-2); color: var(--text); font-size: 14px; font-weight: 600; cursor: pointer; outline: none; }
+.lang:focus { border-color: var(--yellow); }
+.search input { flex: 1; padding: 10px 14px; border-radius: 0; border: 2px solid var(--line);
   background: var(--panel-2); color: var(--text); font-size: 15px; outline: none; }
 .search input:focus { border-color: var(--yellow); }
 .search button { padding: 0 18px; border: 0; border-radius: 0 var(--radius) var(--radius) 0; background: var(--red);
@@ -180,3 +183,13 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
 .note { font-size: 13px; color: var(--muted); }
 .empty { padding: 30px; text-align: center; color: var(--muted); }
 .site-footer { padding: 18px 24px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); background: var(--panel); }
+
+/* ---------- Japanese cards + collection tools ---------- */
+.badge.jp { background: #bc002d; color: #fff; border-color: #bc002d; }
+.jpname { font-size: 12px; color: var(--muted); font-weight: 400; }
+.mode-banner { display: inline-flex; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); }
+textarea.bulk { width: 100%; min-height: 150px; padding: 10px; border-radius: var(--radius); border: 2px solid var(--line);
+  background: var(--panel-2); color: var(--text); font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.tbl input, .tbl select { max-width: 110px; }
+.tbl td.thumb img { width: 36px; border-radius: 4px; vertical-align: middle; }
+.tbl tr.unmatched td { color: var(--down); }

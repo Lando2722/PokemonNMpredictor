@@ -38,3 +38,8 @@ def popularity_rows():
 def trainer_rows():
     with open(CONFIG / "trainers.csv") as f:
         return list(csv.DictReader(f))
+
+
+def ja_sets() -> dict:
+    """Japanese set id -> English name (case-insensitive lookup by callers)."""
+    return {str(k).lower(): v for k, v in (_yaml("ja_sets.yaml") or {}).items()}

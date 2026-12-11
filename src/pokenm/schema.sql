@@ -134,3 +134,29 @@ CREATE TABLE IF NOT EXISTS purchases (
     sku TEXT, date TEXT, price REAL, shipping REAL, venue TEXT, note TEXT,
     sold_date TEXT, sold_price REAL
 );
+
+-- Japanese cards (separate universe: priced from Cardmarket EUR only; not scored).
+-- Prices go to price_snapshots with source='cardmarket_ja' (market=trend, lowest_ask=low, avg1/7/30).
+CREATE TABLE IF NOT EXISTS jp_cards (
+    sku TEXT PRIMARY KEY,              -- "ja:<card_id>|<variant>"
+    card_id TEXT NOT NULL,
+    variant TEXT NOT NULL,             -- e.g. normal, holo, reverse, reverse-2 (special pattern), 1st-edition-normal, unlimited-normal
+    set_id TEXT,
+    set_name TEXT,                     -- Japanese set name
+    release_date TEXT,
+    number TEXT,
+    name TEXT,                         -- Japanese card name
+    pokemon TEXT,                      -- English species name (from dex id)
+    dex INTEGER,
+    rarity TEXT,
+    image_url TEXT,
+    cardmarket_id INTEGER,
+    tcgplayer_id INTEGER,
+    updated_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_jp_pokemon ON jp_cards(pokemon);
+
+CREATE TABLE IF NOT EXISTS fx_rates (
+    date TEXT NOT NULL, pair TEXT NOT NULL, rate REAL NOT NULL,
+    PRIMARY KEY (date, pair)
+);

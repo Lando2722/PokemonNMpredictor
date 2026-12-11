@@ -104,3 +104,28 @@ def test_weekly_change_fallback_guards(con):
 def test_clean_nan():
     from pokenm.site import _clean
     assert _clean({"a": float("nan"), "b": [1.0, float("inf")], "c": "x"}) == {"a": None, "b": [1.0, None], "c": "x"}
+
+
+def test_ja_variants_and_reverse_prices():
+    import sqlite3
+    from pokenm import db
+    from pokenm.ingest import tcgdex_ja
+    con = sqlite3.connect(":memory:")
+    con.row_factory = sqlite3.Row
+    db.init(con)
+    cm = lambda pid, t, th: {"cardmarket": {"idProduct": pid, "trend": t, "avg30": t, "low": t, "trend-holo": th, "avg30-holo": th}}
+    card = {"id": "SV2a-025", "localId": "025", "name": "ピカチュウ", "rarity": "Common", "dexId": [25],
+            "set": {"id": "SV2a"}, "image": "https://x/ja/SV/SV2a/025",
+            "variants_detailed": [
+                {"type": "normal", "pricing": cm(1, 0.2, 3.0)},
+                {"type": "reverse", "pricing": cm(2, 0.3, 1.6)},
+                {"type": "reverse", "pricing": cm(3, 0, 338.0)},
+                {"type": "normal", "stamp": ["1st-edition"], "pricing": {}},
+            ]}
+    n = tcgdex_ja.store_card(con, card, "2026-12-11", {25: "Pikachu"}, {"SV2a": {"name": "151", "releaseDate": "2023-06-16"}})
+    assert n == 3  # the unpriced 1st-edition variant is dropped because priced variants exist
+    px = {r["sku"]: r["market"] for r in con.execute("SELECT sku, market FROM price_snapshots WHERE source='cardmarket_ja'")}
+    assert px["ja:SV2a-025|normal"] == 0.2          # normal uses plain fields
+    assert px["ja:SV2a-025|reverse"] == 1.6         # reverse uses the -holo fields
+    assert px["ja:SV2a-025|reverse-2"] == 338.0     # second reverse = special pattern
+    assert con.execute("SELECT pokemon FROM jp_cards LIMIT 1").fetchone()[0] == "Pikachu"

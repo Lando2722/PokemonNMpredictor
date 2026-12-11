@@ -43,6 +43,14 @@ def ingest(full: bool = typer.Option(False, help="Refetch every card (weekly)"),
     typer.echo(json.dumps(tcgdex.ingest(con, full=full, limit=limit, workers=workers)))
 
 
+@app.command("ingest-ja")
+def ingest_ja(limit: int = typer.Option(None, help="Only fetch N cards (testing)"), workers: int = 8):
+    """Snapshot Japanese cards + Cardmarket (EUR) prices from TCGdex. The daily job runs this weekly."""
+    from .ingest import tcgdex_ja
+    con = _con()
+    typer.echo(json.dumps(tcgdex_ja.ingest(con, workers=workers, limit=limit)))
+
+
 @app.command()
 def score(asof: str = typer.Option(None, help="Snapshot date YYYY-MM-DD (default latest)")):
     """Compute Boom scores for all cards in the $5-100 buckets and store them."""
@@ -168,6 +176,12 @@ def publish():
 def daily(publish_site: bool = typer.Option(True, "--publish/--no-publish", help="Push to GitHub Pages afterwards")):
     """What the scheduled job runs: ingest (daily mode) -> news -> score."""
     ingest(full=False, limit=None, workers=6)
+    from .ingest import tcgdex_ja
+    if tcgdex_ja.due(_con()):
+        try:
+            ingest_ja(limit=None, workers=8)
+        except Exception as e:  # Japanese prices are best-effort
+            typer.echo(f"japanese ingest skipped: {e}")
     try:
         news()
     except Exception as e:  # news is best-effort

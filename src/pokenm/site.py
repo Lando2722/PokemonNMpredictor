@@ -107,10 +107,55 @@ def export(con, out: Path = SITE) -> dict:
     days = con.execute("SELECT COUNT(DISTINCT date) FROM price_snapshots WHERE source='tcgplayer'").fetchone()[0]
     meta = {"asof": asof, "n_cards": len(cards), "history_days": days, "r2": _num(r2, 2),
             "weekly_basis": "tcg7d" if days >= 6 else "cm7v30"}
+    meta.update(export_ja(con, data))
     (data / "cards.json").write_text(json.dumps(_clean(cards), separators=(",", ":"), allow_nan=False))
     (data / "pokemon.json").write_text(json.dumps(_clean(pokemon), separators=(",", ":"), allow_nan=False))
     (data / "meta.json").write_text(json.dumps(meta))
     return meta
+
+
+def export_ja(con, data: Path) -> dict:
+    """Japanese cards -> site/data/cards_ja.json (separate file; the site loads it only in Japanese mode)."""
+    from . import config
+
+    last = con.execute("SELECT MAX(date) FROM price_snapshots WHERE source='cardmarket_ja'").fetchone()[0]
+    if not last:
+        return {"ja_cards": 0}
+    fx = con.execute("SELECT rate FROM fx_rates WHERE pair='EURUSD' ORDER BY date DESC LIMIT 1").fetchone()
+    fx = fx[0] if fx else 1.08
+    df = pd.read_sql_query(
+        """WITH px AS (SELECT p.* FROM price_snapshots p
+                       JOIN (SELECT sku, MAX(date) d FROM price_snapshots WHERE source='cardmarket_ja' GROUP BY sku) l
+                         ON l.sku=p.sku AND l.d=p.date AND p.source='cardmarket_ja')
+           SELECT j.*, px.market AS trend, px.lowest_ask AS low, px.avg7, px.avg30, po.tier
+           FROM jp_cards j LEFT JOIN px ON px.sku=j.sku LEFT JOIN pokemon po ON po.name=j.pokemon""", con)
+    en = config.ja_sets()
+
+    def eur(r):  # best single EUR value: trend, else 30d avg, else 7d avg
+        for v in (r.trend, r.avg30, r.avg7):
+            if v is not None and not pd.isna(v) and v > 0:
+                return float(v)
+        return None
+
+    cards = []
+    for r in df.itertuples():
+        e = eur(r)
+        # rough "recent move": 7d vs 30d sold average, only with enough price to be meaningful
+        w = None
+        if r.avg7 and r.avg30 and not pd.isna(r.avg7) and not pd.isna(r.avg30) and r.avg30 >= 1:
+            w = r.avg7 / r.avg30 - 1
+            w = w if abs(w) <= 0.6 else None
+        cards.append({
+            "s": r.sku, "id": r.card_id, "n": r.name, "pk": r.pokemon, "dex": int(r.dex) if pd.notna(r.dex) else None,
+            "no": r.number, "set": en.get(str(r.set_id).lower()) or r.set_name, "sjp": r.set_name, "sid": r.set_id,
+            "rel": r.release_date, "pr": r.variant, "r": r.rarity, "img": r.image_url, "t": r.tier,
+            "tp": int(r.tcgplayer_id) if pd.notna(r.tcgplayer_id) else None,
+            "cm": int(r.cardmarket_id) if pd.notna(r.cardmarket_id) else None,
+            "m": _num(e * fx) if e else None, "eur": _num(e), "lo": _num(r.low * fx) if pd.notna(r.low) and r.low else None,
+            "w": _num(w, 4), "jp": 1,
+        })
+    (data / "cards_ja.json").write_text(json.dumps(_clean(cards), separators=(",", ":"), ensure_ascii=False, allow_nan=False))
+    return {"ja_cards": len(cards), "ja_asof": last, "eur_usd": _num(fx, 4)}
 
 
 def serve(port: int = 8000):
