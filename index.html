@@ -15,6 +15,10 @@
     <header class="site-header">
       <a class="brand" href="#/"><span class="pokeball" aria-hidden="true"></span><span>PokeNM <b>Exchange</b></span></a>
       <form class="search" id="searchForm" role="search" autocomplete="off">
+        <select id="langSel" class="lang" aria-label="Card language" title="Choose which cards to search">
+          <option value="en">🇺🇸 English</option>
+          <option value="ja">🇯🇵 Japanese</option>
+        </select>
         <input id="searchInput" type="search" placeholder="Search any card or Pokémon (press /)" aria-label="Search cards or Pokémon">
         <button type="submit">Search</button>
         <div class="suggest" id="suggest" hidden></div>
