@@ -8,7 +8,7 @@ The budget is **free only**, so here is what each source really provides for *ra
 | **pokemontcg.io** | Free key | Metadata; TCGPlayer prices for older sets | Snapshot | As of Dec 2026, newer sets have only price links and no prices, and the API is intermittently 502. It is not used, but it's a fallback if TCGdex goes down. |
 | **eBay Browse API** | Free developer account | **Active** listings: lowest ask and count | None | 5k calls/day. Sold data (Marketplace Insights) is restricted to approved partners, so sold comps are imported by hand. |
 | **Manual comps** (eBay "Sold items", TCGPlayer "Latest Sales") | Free, ~1 min per card | Real NM completed sales | As far back as the site shows (eBay ~90 days) | The gold standard for valuation. Paste into the dashboard. Graded titles are auto-rejected. |
-| **RSS news** (PokeBeach, pokemon.com, ICv2) | Free | Headlines, matched to Pokémon | Rolling | Suggestions only. You confirm them as catalysts. |
+| **RSS news** (PokeBeach, pokemon.com, ICv2) | Free | Headlines, matched to Pokémon | Rolling | Suggestions only. You confirm them as catalysts. **As of 2026-12-11 none of the default feed URLs return items** (PokeBeach 403, ICv2 404, pokemon.com no RSS). Edit `FEEDS` in `src/pokenm/ingest/news_rss.py` with working feeds. Until then, add catalysts by hand in the dashboard. |
 | **Google Trends** (pytrends) | Free, unofficial | Search-interest z-score | 12 months | Rate-limits and breaks sometimes. Run weekly at most. |
 | **PSA population** | Free API key, low daily cap | Graded pop as a scarcity proxy | n/a | Not wired in yet. The S formula redistributes its 20% weight until it is. |
 
